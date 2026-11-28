@@ -1,0 +1,112 @@
+{
+  "usuarios": [
+    {
+      "id": 1,
+      "alias": "admin",
+      "password_hash": "1a4935439701c2e687c014f116dfd55d:87f983c83c5957be3b3b2c08243706a0e0526af058900e8f321e4fa3a5af978f4ab88e04c58ed44224c19f2d1195e42a1dd442845da3bf5de76e2c40d7717114",
+      "rol": "admin",
+      "creado_en": "2026-11-20T10:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "alias": "jugador",
+      "password_hash": "bb4387f62560eec1f231b1f662901096:483cf0159da38b28cc9d5887f279ae624a216a26cb6a8c22b49f9b136d1a30ec1fa0284ff1ab7120854f0a97b6ea9e9c83df42001b366339332d25abde67d4c4",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T10:05:00.000Z"
+    },
+    {
+      "id": 12,
+      "alias": "Luna",
+      "password_hash": "dcecc3f32bb3ed56a7f3c6848f1e3957:dbe500e500034cfc27591710122e6fc83cbadfe952acbd621046d731fe720b11e642431529c4ed1a0e6986e12afe87aa9f0d516078219c6bba48a9c32413f6aa",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T10:10:00.000Z"
+    },
+    {
+      "id": 8,
+      "alias": "Nico",
+      "password_hash": "3cbb24379c42eec48c1628d45058f0bc:e274a24c9bb70565d9453522772cda29c34c7493e54e440d1b8d73c5e4d65c679ab79064517b530b12343e845426a9c5f38a5f30266b0586c3de730da27d1e5c",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T10:15:00.000Z"
+    },
+    {
+      "id": 13,
+      "alias": "tester_1795213157015",
+      "password_hash": "a3fd9e2b477c1eca5c12e8dd5b3d25fb:4530aa2a47adf0bc01e415e913918cd2e0cd93147729d1779f4d3eff55c1330f2e285ed61880e6d01c7a9fdbff6b13e40c8d94c855abc03564b647a65f043a92",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T22:19:17.057Z"
+    },
+    {
+      "id": 14,
+      "alias": "tester_1795213177392",
+      "password_hash": "2ec4dd814e4e5cce10b715deec0cf71b:4c5414960bc86a40482bc0bbe66094a535ba782cf1412e6dc42c633fb37b1b70f08f9b31d7874b796e17db27d347a24bcc527996d469c4a653bc11d6b54035c5",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T22:19:37.439Z"
+    },
+    {
+      "id": 15,
+      "alias": "tester_1795213294338",
+      "password_hash": "5266b14315f7995e16cb54e6ce482aa8:0c6fbb8ca8880e8700d9ebd176052bc913292880daed4cf9f0bea5c9448f386841df7320601f8fdf884c9693cb07b06db71e318c4df4eac4d8c79ab960f7d54c",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T22:21:34.391Z"
+    },
+    {
+      "id": 16,
+      "alias": "tester_1795214120372",
+      "password_hash": "639ffddadbce979a34230b4969c82fc9:d3231304744d8b3de4c69afa09c08fbcdd9b84abafb0168a775fb84668dc5749b8f8ed007fbadff7d5b1ab6853fcd9bc57fd76f301293fa28198616933d94f0b",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T22:35:20.433Z"
+    },
+    {
+      "id": 17,
+      "alias": "tester_1795214285019",
+      "password_hash": "42f37b2f01a7e68dc24b13cfc0f5040b:42b0bff08b29a2e85d9103fccd0dd6d5e633db57dfd952612b43d6dabbe68c05dcdeb68e33ac366482aeb0a17d296c986d411cd09975d7d138df69944419286a",
+      "rol": "jugador",
+      "creado_en": "2026-11-20T22:38:05.065Z"
+    }
+  ],
+  "juegos": [
+    {
+      "id": 1,
+      "nombre": "Modo Draft Táctico",
+      "descripcion": "Sorteo histórico de planteles y mundiales"
+    },
+    {
+      "id": 2,
+      "nombre": "Modo DT & Partidos",
+      "descripcion": "Simulador dinámico con táctica en vivo"
+    },
+    {
+      "id": 3,
+      "nombre": "Foco Football Skills",
+      "descripcion": "Desafío de penales, tiros libres y jugadas rápidas"
+    }
+  ],
+  "partidas_ranking": [
+    {
+      "id": 1,
+      "usuario_id": 12,
+      "juego_id": 3,
+      "puntos": 120,
+      "duracion_segundos": 45,
+      "fecha": "2026-11-20T11:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "usuario_id": 8,
+      "juego_id": 3,
+      "puntos": 90,
+      "duracion_segundos": 50,
+      "fecha": "2026-11-20T11:15:00.000Z"
+    },
+    {
+      "id": 3,
+      "usuario_id": 2,
+      "juego_id": 1,
+      "puntos": 88,
+      "duracion_segundos": 120,
+      "fecha": "2026-11-20T11:20:00.000Z"
+    }
+  ],
+  "nextUserId": 18,
+  "nextPartidaId": 8
+}

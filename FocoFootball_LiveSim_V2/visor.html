@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏆 Visor de Ranking en Vivo — Foco Football</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070d0a;
+      --card-bg: rgba(16, 28, 22, 0.85);
+      --border: rgba(185, 255, 87, 0.2);
+      --accent: #b9ff57;
+      --accent-glow: rgba(185, 255, 87, 0.4);
+      --text: #e6f3ed;
+      --muted: #8ba196;
+      --gold: #ffd45a;
+      --silver: #cbd5e1;
+      --bronze: #d97706;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Fondo dinámico estilo estadio */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -30%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(185, 255, 87, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 820px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Encabezado */
+    header {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(185, 255, 87, 0.08);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* Barra de estado en tiempo real */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(10px);
+    }
+
+    .ws-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s ease;
+    }
+
+    .dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: pulse 2s infinite;
+    }
+
+    .dot.reconnecting {
+      background: var(--warning);
+      box-shadow: 0 0 10px var(--warning);
+      animation: blink 1s infinite;
+    }
+
+    .dot.disconnected {
+      background: var(--danger);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.15); }
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .last-update {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Selector de juego */
+    .game-picker-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 25px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      backdrop-filter: blur(10px);
+    }
+
+    .picker-label {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .game-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(185, 255, 87, 0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .pill-btn.active {
+      background: var(--accent);
+      color: #05130b;
+      border-color: var(--accent);
+      font-weight: 700;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .custom-game-input {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .custom-game-input input {
+      width: 70px;
+      background: #030805;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
+    .custom-game-input button {
+      background: rgba(185, 255, 87, 0.15);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    /* Tabla y Tarjetas de Ranking */
+    .ranking-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+      position: relative;
+      transition: box-shadow 0.3s ease;
+    }
+
+    .ranking-card.updated-flash {
+      animation: flashBorder 1.2s ease;
+    }
+
+    @keyframes flashBorder {
+      0% { border-color: var(--accent); box-shadow: 0 0 25px var(--accent); }
+      100% { border-color: var(--border); box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4); }
+    }
+
+    .ranking-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ranking-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .btn-refresh {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-refresh:hover {
+      background: rgba(185, 255, 87, 0.15);
+    }
+
+    /* Lista de Ranking */
+    .ranking-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ranking-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 12px 18px;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .ranking-row:hover {
+      background: rgba(255, 255, 255, 0.06);
+      transform: translateX(4px);
+    }
+
+    .ranking-row.top-1 {
+      border-color: rgba(255, 212, 90, 0.4);
+      background: linear-gradient(90deg, rgba(255, 212, 90, 0.1) 0%, transparent 100%);
+    }
+
+    .ranking-row.top-2 {
+      border-color: rgba(203, 213, 225, 0.3);
+      background: linear-gradient(90deg, rgba(203, 213, 225, 0.08) 0%, transparent 100%);
+    }
+
+    .ranking-row.top-3 {
+      border-color: rgba(217, 119, 6, 0.3);
+      background: linear-gradient(90deg, rgba(217, 119, 6, 0.08) 0%, transparent 100%);
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .rank-num {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      width: 32px;
+      text-align: center;
+    }
+
+    .top-1 .rank-num { color: var(--gold); }
+    .top-2 .rank-num { color: var(--silver); }
+    .top-3 .rank-num { color: var(--bronze); }
+
+    .player-alias {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #fff;
+    }
+
+    .player-id-badge {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+    }
+
+    .score-badge {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--accent);
+      background: rgba(185, 255, 87, 0.1);
+      border: 1px solid rgba(185, 255, 87, 0.2);
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    /* Mensajes de estado vacío o error */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    .empty-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .error-card {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 12px;
+      padding: 16px;
+      color: #fca5a5;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    /* Pie de página */
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Encabezado -->
+  <header>
+    <div class="brand-row">
+      <span>⚽</span> FOCO FOOTBALL · SISTEMA CONECTADO
+    </div>
+    <h1>🏆 Visor de Ranking en Vivo</h1>
+    <p class="subtitle">Pantalla pública secundaria con sincronización en tiempo real vía WebSockets</p>
+  </header>
+
+  <!-- Barra de estado WebSocket -->
+  <div class="status-bar">
+    <div class="ws-indicator">
+      <span id="wsDot" class="dot disconnected"></span>
+      <span id="wsStatusText">Conectando al servidor...</span>
+    </div>
+    <div class="last-update" id="lastUpdateText">Esperando datos...</div>
+  </div>
+
+  <!-- Selector de Juego (PDF Pág 3: "Dos juegos pueden dar puntajes con escalas muy distintas, mantengan un ranking por juego") -->
+  <div class="game-picker-card">
+    <span class="picker-label">🎮 Seleccionar Juego:</span>
+    <div class="game-pills">
+      <button class="pill-btn active" data-juego="3" onclick="cambiarJuego(3)">Juego 3 (Foco Skills)</button>
+      <button class="pill-btn" data-juego="1" onclick="cambiarJuego(1)">Juego 1 (Draft Táctico)</button>
+      <button class="pill-btn" data-juego="2" onclick="cambiarJuego(2)">Juego 2 (Modo DT)</button>
+    </div>
+    <div class="custom-game-input">
+      <input type="number" id="inputJuegoId" placeholder="ID" min="1" max="99" value="3">
+      <button onclick="cambiarJuego(parseInt(document.getElementById('inputJuegoId').value, 10))">Ver ID</button>
+    </div>
+  </div>
+
+  <!-- Tarjeta de Error si aplica -->
+  <div id="errorBox" class="error-card" style="display:none;"></div>
+
+  <!-- Tabla del Ranking -->
+  <main class="ranking-card" id="rankingCard">
+    <div class="ranking-header">
+      <div>
+        <h2 class="ranking-title" id="rankingTitleText">Ranking — Juego 3 (Foco Skills)</h2>
+        <small style="color:var(--muted);" id="rankingSubText">Ordenado por mejor puntaje (MAX) y desempate por fecha más antigua</small>
+      </div>
+      <button class="btn-refresh" onclick="cargarRankingActual()">🔄 Recargar</button>
+    </div>
+
+    <div class="ranking-list" id="rankingListContainer">
+      <div class="empty-state">
+        <span class="empty-icon">⏳</span>
+        <p>Cargando datos desde la API REST...</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Consumiendo <code>GET /api/ranking?juegoId=X</code> · Notificaciones push vía <code>WebSocket ws://.../ws</code></p>
+    <p style="margin-top:4px;">Cumple estrictamente con las especificaciones de la Guía Final de Sistemas Conectados.</p>
+  </footer>
+</div>
+
+<script>
+  let currentJuegoId = 3;
+  let socket = null;
+  let reconnectTimer = null;
+  const NOMBRES_JUEGOS = {
+    1: "Modo Draft Táctico",
+    2: "Modo DT & Partidos",
+    3: "Foco Football Skills"
+  };
+
+  function isNodeBackend() {
+    return window.location.port === "3000";
+  }
+
+  function getPhpRankingUrl(juegoId) {
+    if (!window.location.port || window.location.port === "80" || window.location.port === "443") {
+      return `./api.php?action=ranking&juegoId=${juegoId}`;
+    }
+    const host = window.location.hostname || "localhost";
+    return `http://${host}/FocoFootball_LiveSim_V2/FocoFootball_LiveSim_V2/api.php?action=ranking&juegoId=${juegoId}`;
+  }
+
+  // 1. FUNCIÓN EXACTA DE LA GUÍA FINAL (Pág 1)
+  // async function consultarRanking(juegoId) { ... }
+  async function consultarRanking(juegoId) {
+    const endpoint = isNodeBackend()
+      ? `/api/ranking?juegoId=${juegoId}`
+      : getPhpRankingUrl(juegoId);
+
+    const respuesta = await fetch(endpoint);
+    if (!respuesta.ok) {
+      if (respuesta.status === 404) {
+        throw new Error(`El juego con id ${juegoId} no existe (404).`);
+      }
+      throw new Error(`No se pudo cargar el ranking (HTTP ${respuesta.status})`);
+    }
+    return respuesta.json();
+  }
+
+  // 2. CARGA Y RENDERIZADO DEL RANKING
+  async function cargarRankingActual() {
+    const errorBox = document.getElementById("errorBox");
+    const container = document.getElementById("rankingListContainer");
+    const titleText = document.getElementById("rankingTitleText");
+    const lastUpdate = document.getElementById("lastUpdateText");
+
+    const nombreJuego = NOMBRES_JUEGOS[currentJuegoId] || `Juego ID ${currentJuegoId}`;
+    titleText.textContent = `Ranking — ${nombreJuego}`;
+    errorBox.style.display = "none";
+
+    try {
+      // Llamar a consultarRanking usando await dentro de try/catch (Guía Pág 1)
+      const ranking = await consultarRanking(currentJuegoId);
+
+      lastUpdate.textContent = `Última consulta: ${new Date().toLocaleTimeString()}`;
+
+      // Caso: Arreglo vacío (Guía Pág 1 & 2: "Si todavía no hay resultados, devuelvan un arreglo vacío: []")
+      if (!Array.isArray(ranking) || ranking.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span class="empty-icon">📭</span>
+            <p><strong>Aún no hay resultados para este juego.</strong></p>
+            <small style="color:var(--muted);">Sé el primero en jugar una partida para aparecer en este ranking.</small>
+          </div>
+        `;
+        return;
+      }
+
+      // Renderizar resultados con alias y puntos acordados en la guía
+      let html = "";
+      ranking.forEach((item, index) => {
+        const pos = index + 1;
+        let medal = `#${pos}`;
+        let topClass = "";
+
+        if (pos === 1) { medal = "🥇 1°"; topClass = "top-1"; }
+        else if (pos === 2) { medal = "🥈 2°"; topClass = "top-2"; }
+        else if (pos === 3) { medal = "🥉 3°"; topClass = "top-3"; }
+
+        html += `
+          <div class="ranking-row ${topClass}">
+            <div class="player-info">
+              <span class="rank-num">${medal}</span>
+              <div>
+                <span class="player-alias">${escapeHtml(item.alias)}</span>
+                <span class="player-id-badge">ID: ${item.usuarioId}</span>
+              </div>
+            </div>
+            <div class="score-badge">
+              ${item.puntos} <small style="font-size:0.65em; font-weight:600;">PTS</small>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+
+    } catch (err) {
+      // Si falla, mostrar el mensaje del error (Guía Pág 1)
+      errorBox.textContent = `⚠️ Error al consultar el servidor: ${err.message}`;
+      errorBox.style.display = "block";
+      container.innerHTML = `
+        <div class="empty-state">
+          <span class="empty-icon">❌</span>
+          <p>No se pudo obtener el ranking para el juego ID ${currentJuegoId}.</p>
+          <small>${escapeHtml(err.message)}</small>
+        </div>
+      `;
+    }
+  }
+
+  // 3. CAMBIO DE JUEGO (Guía Pág 3: "Después cambien el juego consultado desde el visor. Envíen otro juegoId y comprueben que el backend filtra los resultados.")
+  function cambiarJuego(nuevoId) {
+    if (!nuevoId || isNaN(nuevoId)) return;
+    currentJuegoId = nuevoId;
+
+    document.querySelectorAll(".pill-btn").forEach(btn => {
+      const jId = parseInt(btn.getAttribute("data-juego"), 10);
+      btn.classList.toggle("active", jId === currentJuegoId);
+    });
+
+    document.getElementById("inputJuegoId").value = currentJuegoId;
+    cargarRankingActual();
+  }
+
+  // 4. CONEXIÓN WEBSOCKET EN TIEMPO REAL (Guía Pág 3) + FALLBACK XAMPP/MYSQL
+  function initWebSocket() {
+    if (socket) {
+      try { socket.close(); } catch (e) {}
+    }
+
+    const wsDot = document.getElementById("wsDot");
+    const wsStatusText = document.getElementById("wsStatusText");
+
+    if (!isNodeBackend() && window.location.protocol !== "file:") {
+      wsDot.className = "dot connected";
+      wsStatusText.textContent = "🟢 En Vivo (Sincronización MySQL / XAMPP)";
+      setInterval(cargarRankingActual, 3000);
+      return;
+    }
+
+    const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsHost = window.location.host || "localhost:3000";
+    const wsUrl = `${wsProtocol}//${wsHost}/ws`;
+
+    wsDot.className = "dot reconnecting";
+    wsStatusText.textContent = "Conectando WebSocket en tiempo real...";
+
+    try {
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        wsDot.className = "dot connected";
+        wsStatusText.textContent = "🟢 En Vivo (Conectado a WebSocket)";
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+      };
+
+      // Recibir mensaje del servidor (Guía Pág 3: { "tipo": "rankingActualizado", "juegoId": 3 })
+      socket.onmessage = async (event) => {
+        try {
+          const mensaje = JSON.parse(event.data);
+          
+          if (mensaje.tipo === "rankingActualizado") {
+            // "Al recibirlo, el visor comprueba si corresponde al juego que está mostrando."
+            if (parseInt(mensaje.juegoId, 10) === currentJuegoId) {
+              // Efecto visual de destello en la tarjeta
+              const card = document.getElementById("rankingCard");
+              card.classList.remove("updated-flash");
+              void card.offsetWidth; // reiniciar animación
+              card.classList.add("updated-flash");
+
+              // "Si corresponde, vuelve a llamar a consultarRanking y reemplaza los datos visibles."
+              await cargarRankingActual();
+            }
+          }
+        } catch (e) {
+          console.warn("Mensaje no JSON recibido por WebSocket:", event.data);
+        }
+      };
+
+      // Manejo de desconexión y reconexión automática (Guía Pág 3)
+      socket.onclose = () => {
+        wsDot.className = "dot reconnecting";
+        wsStatusText.textContent = "🟡 Reconectando...";
+        
+        // Reintentar conexión con espera
+        if (!reconnectTimer) {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            initWebSocket();
+            // "Al recuperar la conexión, consulten otra vez el ranking: durante el corte pudieron perderse avisos."
+            cargarRankingActual();
+          }, 3000);
+        }
+      };
+
+      socket.onerror = () => {
+        wsDot.className = "dot disconnected";
+        wsStatusText.textContent = "🔴 Error de conexión WebSocket";
+      };
+
+    } catch (e) {
+      wsDot.className = "dot reconnecting";
+      wsStatusText.textContent = "🟡 Reconectando...";
+      setTimeout(initWebSocket, 4000);
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[m]);
+  }
+
+  // Iniciar al cargar la pantalla
+  window.addEventListener("DOMContentLoaded", () => {
+    cargarRankingActual();
+    initWebSocket();
+  });
+
+  // Limpiar escuchas al abandonar la página (Guía Pág 3)
+  window.addEventListener("beforeunload", () => {
+    if (socket) {
+      socket.close();
+    }
+  });
+</script>
+
+</body>
+</html>

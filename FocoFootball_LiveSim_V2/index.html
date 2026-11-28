@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Foco Football — Draft de Fútbol & Modo DT (PDF 1 & PDF 2)</title>
+  <meta name="description" content="Simulador de partidos de fútbol y Draft de selecciones y mundiales con persistencia en MySQL (juego_draft), PHP (Apache) y Node.js.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= BARRA SUPERIOR GLOBAL: USUARIO & TIEMPO REAL ================= -->
+  <header class="global-user-bar" id="globalUserBar">
+    <div class="user-bar-left">
+      <div class="user-badge" id="userBadge">
+        <span>👤</span>
+        <span id="userAliasDisplay">Invitado</span>
+        <span id="userRoleBadge" class="role-pill" style="display:none;"></span>
+      </div>
+      <div class="ws-status-badge">
+        <span id="globalWsDot" class="ws-dot disconnected"></span>
+        <span id="globalWsText">Conectando WebSockets...</span>
+      </div>
+    </div>
+    <div class="user-bar-right">
+      <button class="secondary mini-btn" id="btnOpenAuthModal" onclick="openAuthModal()">🔑 Iniciar Sesión / Registrarse</button>
+      <button class="secondary mini-btn" id="btnLogout" onclick="logoutUsuario()" style="display:none;">🚪 Salir</button>
+      <a class="button-link secondary mini-btn" href="visor.html" target="_blank" title="Abrir pantalla pública secundaria para proyectar ranking">📺 Visor Público ↗</a>
+    </div>
+  </header>
+
+  <!-- ================= NOTIFICACIONES TOAST ================= -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- ================= PANTALLA: MENÚ PRINCIPAL ================= -->
+  <section id="screen-menu" class="screen active">
+    <div class="hero-glow"></div>
+    <div class="pattern-grid"></div>
+    <main class="menu">
+      <div class="brand-row">
+        <div class="brand">⚽ <span>FOCO <b>FOOTBALL</b></span></div>
+        <span class="tag dt-tag">7° AÑO · PROYECTO DRAFT</span>
+      </div>
+      <p class="eyebrow">DRAFT DE SELECCIONES · VUE / JS + MYSQL</p>
+      <h1>El partido.<br><em>Del hardcodeo a MySQL.</em></h1>
+      <p class="lead">Armá tu 11 titular sorteando selecciones y mundiales históricos, guardá tu partida en la base de datos <strong>juego_draft</strong> con claves foráneas, y simulá partidos grabando resultados en tiempo real.</p>
+      
+      <div class="actions">
+        <button class="primary glow-btn" data-go="ranking">
+          <span>🏆</span> Ranking Global & En Vivo (Guía Final)
+        </button>
+        <button class="secondary" data-go="draft">
+          <span>🎲</span> Modo Draft (Sorteo & MySQL)
+        </button>
+        <button class="secondary accent-border" data-go="dt">
+          <span>👔</span> Creador Libre de Clubes (Modo DT)
+        </button>
+        <button data-go="teams">
+          <span>⚡</span> Partidos Rápidos (Amistosos)
+        </button>
+        <button data-go="stats-sql">
+          <span>📊</span> Estadísticas SQL (JOIN & GROUP BY)
+        </button>
+        <button data-go="career">
+          <span>🏆</span> Modo Carrera
+        </button>
+        <button data-go="settings">
+          <span>⚙️</span> Configuración
+        </button>
+      </div>
+
+      <footer class="menu-footer">
+        <span>Foco Football v3.0</span>
+        <span>•</span>
+        <span>Cumple especificaciones de PDF 1 (PHP/Apache) y PDF 2 (Node.js/MySQL)</span>
+      </footer>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: RANKING GLOBAL EN VIVO (GUÍA FINAL) ================= -->
+  <section id="screen-ranking" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Menú</button>
+      <strong>🏆 RANKING GLOBAL EN VIVO — SISTEMA CONECTADO</strong>
+      <div class="topbar-right">
+        <span class="tag dt-tag" id="rankingScreenWsTag">🟢 Conectado</span>
+      </div>
+    </header>
+
+    <main class="ranking-layout">
+      <!-- Banner para Administrador (solo visible si rol === 'admin') -->
+      <div id="adminModeBanner" class="admin-banner" style="display:none;">
+        <span style="font-size:1.4rem;">🛡️</span>
+        <div>
+          <strong>Modo Administrador Activo</strong>
+          <p style="font-size:0.82rem; margin-top:2px;">
+            Podés auditar resultados y retirar del ranking cualquier partida inválida presionando "🗑️ Retirar" (DELETE /api/partidas/:id).
+          </p>
+        </div>
+      </div>
+
+      <!-- Selector de Juego y Controles -->
+      <div class="ranking-top-card">
+        <div class="ranking-controls-row">
+          <div>
+            <h3 id="rankingGameTitle">Juego 3: Foco Football Skills</h3>
+            <small class="text-muted" id="rankingGameDesc">Consumiendo <code>GET /api/ranking?juegoId=3</code> · Sincronización en tiempo real vía WebSockets</small>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="primary" onclick="recargarRankingPantalla()">🔄 Actualizar</button>
+            <a class="button-link secondary" href="visor.html" target="_blank">📺 Abrir Visor Externo</a>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+          <span style="font-size:0.85rem; font-weight:700;">Seleccionar Juego:</span>
+          <div style="display:flex; gap:8px;">
+            <button class="pill-btn active" id="btnJuego3" onclick="cambiarJuegoRanking(3)">Juego 3 (Skills)</button>
+            <button class="pill-btn" id="btnJuego1" onclick="cambiarJuegoRanking(1)">Juego 1 (Draft)</button>
+            <button class="pill-btn" id="btnJuego2" onclick="cambiarJuegoRanking(2)">Juego 2 (Modo DT)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla de Ranking -->
+      <div class="ranking-table-card">
+        <div class="table-responsive">
+          <table class="table-rank" id="tableRankingMain">
+            <thead>
+              <tr>
+                <th style="width:70px;">Pos</th>
+                <th>Jugador (Alias)</th>
+                <th>Puntos</th>
+                <th id="thAdminAction" style="display:none; text-align:right;">Acción Admin</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRankingMain">
+              <tr><td colspan="4" style="text-align:center; padding:30px; color:var(--muted);">Cargando ranking de la base compartida...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: MODO DRAFT (ESPECIFICACIÓN PDF 1) ================= -->
+  <section id="screen-draft" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Menú</button>
+      <strong>🎲 MODO DRAFT DE SELECCIONES Y MUNDIALES</strong>
+      <div class="topbar-right">
+        <span class="tag dt-tag">DB: juego_draft</span>
+      </div>
+    </header>
+
+    <main class="dt-layout">
+      <!-- Tarjeta superior de control de la partida y sorteo -->
+      <div class="draft-control-banner">
+        <div class="draft-partida-info">
+          <div>
+            <small class="eyebrow">ESTADO DE LA PARTIDA</small>
+            <h3 id="draftPartidaTitle">Partida no iniciada</h3>
+            <span id="draftPartidaSubtitle" class="text-muted">Iniciá una partida para guardar tus jugadores en MySQL.</span>
+          </div>
+          <div class="draft-top-actions">
+            <button class="secondary" id="btnNuevaPartida">➕ Nueva Partida</button>
+          </div>
+        </div>
+
+        <div class="draft-sorteo-box">
+          <div class="sorteo-left">
+            <span class="sorteo-label">SORTEO ACTUAL (ORDER BY RAND):</span>
+            <h2 id="sorteoResultado">Presioná "Tirar" para sortear</h2>
+            <small id="sorteoDetalle" class="text-muted">Obtendrá un plantel histórico de la base de datos.</small>
+          </div>
+          <button class="primary glow-btn" id="btnTirarSorteo">
+            🎲 Tirar / Sortear
+          </button>
+        </div>
+      </div>
+
+      <!-- Layout de Cancha y Selector de Candidatos -->
+      <div class="builder-grid" style="margin-top:20px;">
+        <!-- Columna izquierda: Información y Candidatos del sorteo -->
+        <div class="club-config-panel">
+          <div class="panel-header">
+            <h3 id="draftSlotPanelTitle">Candidatos del Sorteo</h3>
+            <small id="draftSlotPanelDesc">Seleccioná una posición de la cancha para ver los jugadores disponibles.</small>
+          </div>
+
+          <!-- Lista dinámica de candidatos para el slot activo -->
+          <div id="draftCandidatosList" class="modal-player-list" style="max-height:420px; padding:0;">
+            <div style="text-align:center; padding:30px 10px; color:var(--muted);">
+              <p>Hacé clic en cualquier posición de la cancha para ver a los futbolistas de la selección sorteada.</p>
+            </div>
+          </div>
+
+          <div class="builder-actions" style="margin-top:20px;">
+            <button class="primary wide" id="btnJugarConDraft">
+              ▶ Simular Partido con este Equipo
+            </button>
+            <div class="sub-actions">
+              <a class="button-link secondary wide" href="juego_draft.sql" download="juego_draft.sql" style="font-size:0.75rem;">
+                📥 Descargar juego_draft.sql
+              </a>
+              <button class="secondary danger-text" id="btnReiniciarDraft">
+                🗑️ Limpiar Equipo
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Cancha táctica con los 11 slots requeridos en PDF 1 -->
+        <div class="pitch-tactics-panel">
+          <div class="pitch-header">
+            <div>
+              <h3>Formación 4-3-3 (11 Slots)</h3>
+              <small>Hacé clic en un slot para elegir el jugador del plantel sorteado</small>
+            </div>
+            <div class="badge-preview">
+              <span id="draftMediaBadge" class="badge-sm" style="background:#b9ff57; color:#06100c;">--</span>
+              <span>Media Equipo</span>
+            </div>
+          </div>
+
+          <div class="tactical-pitch" id="draftPitch">
+            <div class="pitch-grass">
+              <div class="pitch-half-line"></div>
+              <div class="pitch-center-circle"></div>
+              <div class="pitch-center-spot"></div>
+              <div class="pitch-penalty-area top"></div>
+              <div class="pitch-penalty-area bottom"></div>
+            </div>
+            <!-- Contenedor dinámico de los 11 slots del Draft -->
+            <div class="pitch-nodes-container" id="draftPitchSlots"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: ESTADÍSTICAS SQL (PDF 1 PÁGS 16-17) ================= -->
+  <section id="screen-stats-sql" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Menú</button>
+      <strong>📊 ESTADÍSTICAS SQL CON JOIN, GROUP BY Y HAVING</strong>
+      <span class="tag dt-tag">PDF 1 PÁGS 16-17</span>
+    </header>
+
+    <main class="database-layout">
+      <div class="sql-query-card">
+        <h3>Consulta ejecutada en MySQL:</h3>
+        <pre class="sql-code"><code>SELECT s.nombre AS seleccion,
+       COUNT(pj.id) AS cantidad_jugadores,
+       ROUND(AVG(pj.valoracion), 1) AS promedio_valoracion
+FROM selecciones s
+JOIN planteles p ON p.seleccion_id = s.id
+JOIN plantel_jugadores pj ON pj.plantel_id = p.id
+GROUP BY s.id, s.nombre
+HAVING COUNT(pj.id) > 0
+ORDER BY promedio_valoracion DESC;</code></pre>
+      </div>
+
+      <div class="db-card full-width" style="margin-top:20px;">
+        <h3>Ranking de Selecciones por Valoración Promedio</h3>
+        <p class="text-muted">Calculado directamente en el motor de base de datos MySQL uniendo las tablas <code>selecciones</code>, <code>planteles</code> y <code>plantel_jugadores</code>.</p>
+        <div class="table-responsive" style="overflow-x:auto; margin-top:15px;">
+          <table class="sql-table" id="sqlStatsTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Selección Nacional</th>
+                <th>Jugadores Registrados</th>
+                <th>Valoración Promedio</th>
+              </tr>
+            </thead>
+            <tbody id="sqlStatsTableBody">
+              <tr><td colspan="4" style="text-align:center; padding:20px; color:var(--muted);">Cargando estadísticas de MySQL...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:15px; display:flex; gap:10px;">
+          <button class="primary" id="btnRefreshSqlStats">🔄 Actualizar Estadísticas</button>
+          <a class="button-link secondary" href="DER.md" target="_blank">📖 Ver Diagrama DER</a>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: MODO DT (CREADOR LIBRE DE CLUBES) ================= -->
+  <section id="screen-dt" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Menú</button>
+      <strong>👔 MODO DIRECTOR TÉCNICO</strong>
+      <div class="topbar-right">
+        <span class="tag dt-tag">CREADOR DE EQUIPOS</span>
+      </div>
+    </header>
+
+    <main class="dt-layout">
+      <!-- Navegación de pestañas del modo DT -->
+      <nav class="dt-nav">
+        <button id="tabBuilderBtn" class="tab-btn active" onclick="switchDtTab('builder')">📋 Armar Plantilla</button>
+        <button id="tabMyTeamsBtn" class="tab-btn" onclick="switchDtTab('my-teams')">🛡️ Mis Equipos Guardados (<span id="myTeamsCount">0</span>)</button>
+        <button id="tabMarketBtn" class="tab-btn" onclick="switchDtTab('market')">⭐ Mercado de Talentos</button>
+      </nav>
+
+      <!-- PESTAÑA 1: CREADOR / ARMAR EQUIPO -->
+      <section id="dt-tab-builder" class="dt-tab-content active">
+        <div class="builder-grid">
+          <!-- Columna izquierda: Configuración del Club -->
+          <div class="club-config-panel">
+            <div class="panel-header">
+              <h3>Identidad del Club</h3>
+              <small>Datos del equipo y táctica</small>
+            </div>
+
+            <div class="form-group">
+              <label for="teamNameInput">Nombre del Equipo</label>
+              <input type="text" id="teamNameInput" placeholder="Ej: Los Galácticos FC" maxlength="35" value="Foco Dream Team">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="teamShortInput">Sigla (2-4 letras)</label>
+                <input type="text" id="teamShortInput" placeholder="FDT" maxlength="4" value="FDT">
+              </div>
+              <div class="form-group">
+                <label for="teamDtInput">Director Técnico</label>
+                <input type="text" id="teamDtInput" placeholder="Tu nombre o DT" maxlength="30" value="DT Táctico">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="teamColorInput">Color Primario</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="teamColorInput" value="#b9ff57">
+                  <span id="colorHexText">#b9ff57</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="teamColorSecInput">Color Secundario</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="teamColorSecInput" value="#0d1b15">
+                  <span id="colorSecHexText">#0d1b15</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="teamFormationSelect">Formación Táctica</label>
+              <select id="teamFormationSelect">
+                <option value="4-3-3" selected>4-3-3 (Ofensivo y balanceado)</option>
+                <option value="4-4-2">4-4-2 (Clásico, juego por bandas)</option>
+                <option value="4-2-3-1">4-2-3-1 (Doble pivote y enganche)</option>
+                <option value="3-5-2">3-5-2 (Dominio del mediocampo)</option>
+                <option value="5-3-2">5-3-2 (Solidez y contraataque)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="teamStyleSelect">Estilo de Juego</label>
+              <select id="teamStyleSelect">
+                <option value="Ofensivo" selected>⚡ Ofensivo Vertiginoso</option>
+                <option value="Posesión">🎯 Posesión y Tiqui-taca</option>
+                <option value="Contraataque">🚀 Contraataque Letal</option>
+                <option value="Presión Alta">🔥 Presión Asfixiante</option>
+                <option value="Cerrojazo">🛡️ Cerrojazo Defensivo</option>
+              </select>
+            </div>
+
+            <!-- Resumen de Ratings calculados -->
+            <div class="stats-overview-box">
+              <div class="overview-item">
+                <span class="label">Media General</span>
+                <b id="ovrGeneral" class="val highlight">85</b>
+              </div>
+              <div class="overview-item">
+                <span class="label">Ataque</span>
+                <b id="ovrAttack" class="val">86</b>
+              </div>
+              <div class="overview-item">
+                <span class="label">Mediocampo</span>
+                <b id="ovrMidfield" class="val">85</b>
+              </div>
+              <div class="overview-item">
+                <span class="label">Defensa</span>
+                <b id="ovrDefense" class="val">84</b>
+              </div>
+            </div>
+
+            <div class="builder-actions">
+              <button class="primary wide" id="saveTeamBtn">
+                💾 Guardar Equipo
+              </button>
+              <div class="sub-actions">
+                <button class="secondary" id="autoFillSquadBtn" title="Completa el 11 titular con las mejores estrellas disponibles">
+                  ⚡ Auto-completar 11
+                </button>
+                <button class="secondary danger-text" id="clearSquadBtn" title="Vaciar plantilla">
+                  🗑️ Limpiar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna derecha: Cancha Táctica Interactiva y 11 Titular -->
+          <div class="pitch-tactics-panel">
+            <div class="pitch-header">
+              <div>
+                <h3>Cancha Táctica</h3>
+                <small>Hacé clic en cualquier posición para asignar o cambiar un jugador</small>
+              </div>
+              <div class="badge-preview">
+                <span id="badgePreviewText" class="badge-sm" style="background:#b9ff57; color:#06100c;">FDT</span>
+                <span id="badgePreviewName">Foco Dream Team</span>
+              </div>
+            </div>
+
+            <div class="tactical-pitch" id="tacticalPitch">
+              <div class="pitch-grass">
+                <div class="pitch-half-line"></div>
+                <div class="pitch-center-circle"></div>
+                <div class="pitch-center-spot"></div>
+                <div class="pitch-penalty-area top"></div>
+                <div class="pitch-penalty-area bottom"></div>
+              </div>
+              <div class="pitch-nodes-container" id="pitchNodes"></div>
+            </div>
+
+            <div class="bench-section">
+              <div class="bench-title">
+                <span>🔄 BANQUILLO DE SUPLENTES (4 JUGADORES)</span>
+                <button class="mini-btn" id="autoFillBenchBtn">+ Completar banco</button>
+              </div>
+              <div class="bench-slots" id="benchSlots"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: MIS EQUIPOS GUARDADOS -->
+      <section id="dt-tab-my-teams" class="dt-tab-content">
+        <div class="saved-teams-header">
+          <div>
+            <h2>Tus Clubes Creados</h2>
+            <p class="text-muted">Equipos guardados en el juego y exportados a SQL para cargar manualmente en phpMyAdmin.</p>
+          </div>
+          <button class="primary" onclick="switchDtTab('builder')">+ Crear Nuevo Equipo</button>
+        </div>
+        <div id="savedTeamsList" class="saved-teams-grid"></div>
+      </section>
+
+      <!-- PESTAÑA 3: MERCADO DE TALENTOS & JUGADORES -->
+      <section id="dt-tab-market" class="dt-tab-content">
+        <div class="market-header">
+          <div>
+            <h2>Mercado de Jugadores</h2>
+            <p class="text-muted">Estrellas disponibles para armar tus plantillas.</p>
+          </div>
+          <button class="primary" id="openCreatePlayerModalBtn">+ Crear Jugador Propio</button>
+        </div>
+
+        <div class="market-filters">
+          <input type="text" id="marketSearchInput" placeholder="Buscar jugador por nombre o club...">
+          <div class="pos-filters">
+            <button class="filter-pill active" data-pos="ALL">TODOS</button>
+            <button class="filter-pill" data-pos="POR">ARQUEROS</button>
+            <button class="filter-pill" data-pos="DEF">DEFENSORES</button>
+            <button class="filter-pill" data-pos="MED">MEDIOCAMPISTAS</button>
+            <button class="filter-pill" data-pos="DEL">DELANTEROS</button>
+          </div>
+        </div>
+
+        <div id="marketCardsContainer" class="market-grid"></div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ================= MODAL: SELECTOR DE JUGADOR ================= -->
+  <div id="playerSelectorModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h3 id="selectorModalTitle">Elegir Jugador</h3>
+          <small id="selectorModalSubtitle">Posición requerida: Delantero (DEL)</small>
+        </div>
+        <button class="close-modal-btn" onclick="closePlayerSelector()">✕</button>
+      </div>
+      <div class="modal-search">
+        <input type="text" id="modalSearchInput" placeholder="Buscar jugador...">
+      </div>
+      <div class="modal-player-list" id="modalPlayerList"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CREAR JUGADOR PERSONALIZADO ================= -->
+  <div id="createPlayerModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h3>Crear Jugador Personalizado</h3>
+          <small>Se guardará para usar en tus equipos y exportar a SQL</small>
+        </div>
+        <button class="close-modal-btn" onclick="closeCreatePlayerModal()">✕</button>
+      </div>
+      <form id="createPlayerForm" class="modal-form" onsubmit="event.preventDefault(); submitCustomPlayer();">
+        <div class="form-group">
+          <label for="custPlayerName">Nombre Completo o Apodo</label>
+          <input type="text" id="custPlayerName" required placeholder="Ej: Leo Fernández" maxlength="40">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="custPlayerPos">Posición</label>
+            <select id="custPlayerPos">
+              <option value="DEL">Delantero (DEL)</option>
+              <option value="MED">Mediocampista (MED)</option>
+              <option value="DEF">Defensor (DEF)</option>
+              <option value="POR">Arquero (POR)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="custPlayerCountry">Nacionalidad</label>
+            <input type="text" id="custPlayerCountry" value="Argentina" maxlength="30">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="custPlayerRating">Rating General (40-99)</label>
+            <input type="number" id="custPlayerRating" min="40" max="99" value="84">
+          </div>
+          <div class="form-group">
+            <label for="custPlayerClub">Club Origen</label>
+            <input type="text" id="custPlayerClub" value="Libre" maxlength="30">
+          </div>
+        </div>
+        <div class="stats-sliders">
+          <div class="slider-group">
+            <label>Velocidad: <b id="valVel">82</b></label>
+            <input type="range" id="custVel" min="40" max="99" value="82" oninput="$('#valVel').textContent=this.value">
+          </div>
+          <div class="slider-group">
+            <label>Tiro: <b id="valTir">80</b></label>
+            <input type="range" id="custTir" min="40" max="99" value="80" oninput="$('#valTir').textContent=this.value">
+          </div>
+          <div class="slider-group">
+            <label>Pase: <b id="valPas">81</b></label>
+            <input type="range" id="custPas" min="40" max="99" value="81" oninput="$('#valPas').textContent=this.value">
+          </div>
+          <div class="slider-group">
+            <label>Defensa: <b id="valDef">65</b></label>
+            <input type="range" id="custDef" min="40" max="99" value="65" oninput="$('#valDef').textContent=this.value">
+          </div>
+        </div>
+        <button type="submit" class="primary wide" style="margin-top:15px;">Guardar Jugador</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= PANTALLA: SELECCIÓN DE EQUIPOS (PARTIDO) ================= -->
+  <section id="screen-teams" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Volver</button>
+      <strong>SELECCIÓN DE PARTIDO</strong>
+      <button class="dt-quick-btn" data-go="draft">🎲 Ir al Draft</button>
+    </header>
+    <main class="selection">
+      <p class="eyebrow">ELEGÍ LOS CONTENDIENTES</p>
+      <div class="versus-grid">
+        <article class="team-pick" id="homePick">
+          <span class="badge" id="homeBadge">FU</span>
+          <small>LOCAL</small>
+          <h2 id="homeName">Foco United</h2>
+          <div class="team-subinfo">
+            <b id="homeRating">82</b>
+            <span id="homeDtBadge" class="dt-tag-badge">DT: Alex Ferguson</span>
+          </div>
+        </article>
+        <div class="vs">VS</div>
+        <article class="team-pick" id="awayPick">
+          <span class="badge away" id="awayBadge">SC</span>
+          <small>VISITANTE</small>
+          <h2 id="awayName">Solar City</h2>
+          <div class="team-subinfo">
+            <b id="awayRating">79</b>
+            <span id="awayDtBadge" class="dt-tag-badge">DT: Pep Guardiola</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="selection-tabs">
+        <span>Equipos Disponibles (predeterminados y creados por vos en el Modo DT):</span>
+      </div>
+      <div id="teamList" class="team-list"></div>
+
+      <button class="primary wide glow-btn" id="startBtn">▶ Iniciar simulación en vivo</button>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: SIMULACIÓN EN VIVO (CENTRAL DE PARTIDO) ================= -->
+  <section id="screen-live" class="screen">
+    <header class="live-top">
+      <div class="mini-team">
+        <span id="liveHomeBadge">FU</span>
+        <div>
+          <b id="liveHomeName">Foco United</b>
+          <small id="liveHomeTactics" class="tactics-pill">4-3-3 Ofensivo</small>
+        </div>
+      </div>
+      <div class="score">
+        <span id="liveHomeScore">0</span><i>—</i><span id="liveAwayScore">0</span>
+        <small id="liveMinute">0'</small>
+      </div>
+      <div class="mini-team right">
+        <div>
+          <b id="liveAwayName">Solar City</b>
+          <small id="liveAwayTactics" class="tactics-pill">4-2-3-1 Posesión</small>
+        </div>
+        <span id="liveAwayBadge">SC</span>
+      </div>
+    </header>
+
+    <main class="live-layout">
+      <section class="main-column">
+        <div class="status-card">
+          <div class="status-badge-row">
+            <span class="live-pulse-dot"></span> <span class="live-text">EN VIVO</span>
+            <span id="matchClockDetail" class="clock-detail">1er Tiempo</span>
+          </div>
+          <strong id="matchStatus">El partido está por comenzar.</strong>
+        </div>
+
+        <div class="live-pitch-radar-card">
+          <div class="radar-header">
+            <span>📡 RADAR TÁCTICO DE JUEGO</span>
+            <small id="radarZoneText">Zona: Centro del campo</small>
+          </div>
+          <div class="radar-pitch" id="radarPitch">
+            <div class="radar-grass">
+              <div class="radar-midline"></div>
+              <div class="radar-circle"></div>
+              <div class="radar-area left"></div>
+              <div class="radar-area right"></div>
+              <div class="radar-ball" id="radarBall">⚽</div>
+              <div class="radar-pulse" id="radarPulse"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="timeline-panel">
+          <div class="panel-title">
+            <span>📰 CENTRAL DE PARTIDO & RELATO</span>
+            <small id="eventCount">0 eventos</small>
+          </div>
+          <div id="timeline" class="timeline"></div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="dt-live-panel">
+          <div class="panel-title">
+            <span>👔 INSTRUCCIONES TÁCTICAS EN VIVO</span>
+            <small>MODIFICÁ EL PARTIDO</small>
+          </div>
+          <div class="dt-live-body">
+            <p class="dt-live-desc">Cambiá la mentalidad de tu equipo para alterar posesión, remates y faltas en vivo:</p>
+            <div class="tactics-buttons">
+              <button class="tactic-btn active" data-tactic="equilibrado">⚖️ Equilibrado</button>
+              <button class="tactic-btn" data-tactic="ofensivo">🔥 Ofensiva Total</button>
+              <button class="tactic-btn" data-tactic="posesion">🎯 Control y Pase</button>
+              <button class="tactic-btn" data-tactic="defensivo">🛡️ Bloque Bajo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-panel">
+          <div class="panel-title">
+            <span>📊 ESTADÍSTICAS</span>
+            <small>EN VIVO</small>
+          </div>
+          <div id="stats"></div>
+        </div>
+
+        <div class="momentum">
+          <div class="panel-title"><span>⚡ DOMINIO DE PARTIDO</span></div>
+          <div class="momentum-bar"><span id="momentumFill"></span></div>
+          <div class="momentum-label">
+            <b id="momentumHome">50%</b>
+            <span>DOMINIO</span>
+            <b id="momentumAway">50%</b>
+          </div>
+        </div>
+
+        <div class="danger-panel">
+          <div class="panel-title"><span>🔥 ATAQUES PELIGROSOS</span></div>
+          <div class="danger-values">
+            <b id="dangerHome">0</b>
+            <span>vs</span>
+            <b id="dangerAway">0</b>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="live-footer">
+      <div class="live-footer-left">
+        <label>Velocidad:
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="2" selected>2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+          </select>
+        </label>
+        <button id="soundToggleBtn" class="icon-btn" title="Activar/Silenciar sonido de estadio">
+          🔊 Sonido
+        </button>
+      </div>
+      <div class="live-footer-right">
+        <button id="pauseBtn">Ⅱ Pausar</button>
+        <button id="finishBtn" class="danger-btn">Finalizar</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= PANTALLA: RESULTADO FINAL & POST-PARTIDO ================= -->
+  <section id="screen-result" class="screen">
+    <main class="result">
+      <p class="eyebrow">FINAL DEL ENCUENTRO</p>
+      <div class="result-score">
+        <div>
+          <span class="badge" id="resHomeBadge">FU</span>
+          <h2 id="resHome">Foco United</h2>
+          <small id="resHomeDt" class="text-muted">DT: Alex Ferguson</small>
+        </div>
+        <strong><b id="resHS">0</b><i>—</i><b id="resAS">0</b></strong>
+        <div>
+          <span class="badge away" id="resAwayBadge">SC</span>
+          <h2 id="resAway">Solar City</h2>
+          <small id="resAwayDt" class="text-muted">DT: Pep Guardiola</small>
+        </div>
+      </div>
+
+      <div class="mvp-card" id="mvpCard">
+        <div class="mvp-star">⭐</div>
+        <div>
+          <span class="mvp-tag">JUGADOR DEL PARTIDO</span>
+          <h4 id="mvpPlayerName">Lionel Messi</h4>
+          <p id="mvpPlayerDesc">Calificación 9.4 · Autor de goles y generador de peligro constante.</p>
+        </div>
+      </div>
+
+      <h3 id="resultHeadline">Partido terminado.</h3>
+      <div id="finalStats" class="final-stats"></div>
+      <div class="goals-summary" id="goalsSummary"></div>
+
+      <!-- Guardar partida en el servidor (Guía Final: POST /api/partidas) -->
+      <div class="ranking-save-box" id="rankingSaveBox">
+        <div class="box-header">
+          <span>🏆 GUARDAR RESULTADO EN RANKING GLOBAL</span>
+          <span id="rankPointsPreview" class="badge">120 PTS</span>
+        </div>
+        <p class="text-muted" style="font-size:0.85rem; margin-top:4px;">
+          Envía el resultado mediante <code>POST /api/partidas</code> a la base de datos compartida y avisa a todas las pantallas vía WebSockets.
+        </p>
+        <div style="margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button class="primary glow-btn" id="btnGuardarPartidaRanking" onclick="guardarPartidaEnRanking()">
+            📤 Guardar en Ranking (POST /api/partidas)
+          </button>
+          <button class="secondary" data-go="ranking">
+            🏆 Ver Ranking en Vivo
+          </button>
+          <span id="saveRankingMsg" style="font-size:0.88rem; font-weight:600;"></span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="rematch">Revancha Inmediata</button>
+        <button data-go="draft">Volver al Draft</button>
+        <button data-go="teams">Cambiar Equipos</button>
+        <button data-go="menu">Menú Principal</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: CONFIGURACIÓN ================= -->
+  <section id="screen-settings" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Volver</button>
+      <strong>CONFIGURACIÓN</strong>
+      <span></span>
+    </header>
+    <main class="settings">
+      <p class="eyebrow">PREFERENCIAS GENERALES</p>
+      <h1>Configuración</h1>
+      <label>
+        Duración de la Simulación
+        <select id="duration">
+          <option value="90">90 minutos (Completo)</option>
+          <option value="45">45 minutos (Rápido)</option>
+          <option value="30">30 minutos (Express)</option>
+        </select>
+      </label>
+      <label>
+        Velocidad Predeterminada
+        <select id="defaultSpeed">
+          <option value="1">1×</option>
+          <option value="2" selected>2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+      </label>
+      <label>
+        Sonidos y Efectos de Audio
+        <input id="sound" type="checkbox" checked>
+      </label>
+      <button class="primary" id="saveSettings">Guardar Configuración</button>
+    </main>
+  </section>
+
+  <!-- ================= PANTALLA: MODO CARRERA ================= -->
+  <section id="screen-career" class="screen">
+    <header class="topbar">
+      <button data-go="menu">← Volver</button>
+      <strong>MODO CARRERA</strong>
+      <span class="tag">BETA</span>
+    </header>
+    <main class="career">
+      <p class="eyebrow">CENTRAL DE TU CLUB</p>
+      <h1 id="careerClubName">Foco United</h1>
+      <div class="career-grid">
+        <div>
+          <small>Presupuesto</small>
+          <b>$45 M</b>
+        </div>
+        <div>
+          <small>Reputación</small>
+          <b>84</b>
+        </div>
+        <div>
+          <small>Partidos Jugados</small>
+          <b id="careerMatches">0</b>
+        </div>
+        <div>
+          <small>Victorias</small>
+          <b id="careerWins">0</b>
+        </div>
+      </div>
+      <button class="primary wide" data-go="teams">Jugar Próximo Partido</button>
+    </main>
+  </section>
+
+  <!-- ================= MODAL: AUTENTICACIÓN (LOGIN & REGISTRO) ================= -->
+  <div id="authModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="authModalTitle">Acceso al Sistema Conectado</h3>
+          <small class="text-muted">Autenticación segura con hash y sesiones HttpOnly</small>
+        </div>
+        <button class="close-modal-btn" onclick="closeAuthModal()">✕</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">🔑 Iniciar Sesión</button>
+        <button class="auth-tab-btn" id="tabRegisterBtn" onclick="switchAuthTab('register')">📝 Registrarse (Jugador)</button>
+      </div>
+
+      <div id="authAlert" class="error-card" style="display:none; font-size:0.85rem; padding:10px; margin-bottom:14px;"></div>
+
+      <!-- Formulario Login -->
+      <form id="loginForm" onsubmit="event.preventDefault(); submitLogin();">
+        <div class="form-group">
+          <label for="loginAlias">Alias / Nombre de Usuario</label>
+          <input type="text" id="loginAlias" required placeholder="Ej: jugador o admin" autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="loginPass">Contraseña</label>
+          <input type="password" id="loginPass" required placeholder="Tu contraseña" autocomplete="current-password">
+        </div>
+        <button type="submit" class="primary wide" style="margin-top:16px;">
+          Ingresar al Sistema
+        </button>
+      </form>
+
+      <!-- Formulario Registro -->
+      <form id="registerForm" style="display:none;" onsubmit="event.preventDefault(); submitRegister();">
+        <div class="form-group">
+          <label for="regAlias">Alias para el Ranking (3-30 caracteres)</label>
+          <input type="text" id="regAlias" required placeholder="Ej: Goleador99" minlength="3" maxlength="30" autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="regPass">Contraseña (mínimo 4 caracteres)</label>
+          <input type="password" id="regPass" required placeholder="Crea una contraseña segura" minlength="4" autocomplete="new-password">
+        </div>
+        <p class="text-muted" style="font-size:0.75rem; margin-top:8px;">
+          ℹ️ Según la guía, el registro público crea siempre una cuenta con rol <strong>Jugador</strong>. El permiso de Administrador se asigna desde el servidor.
+        </p>
+        <button type="submit" class="primary wide" style="margin-top:14px;">
+          Crear Cuenta de Jugador
+        </button>
+      </form>
+
+      <!-- Cuentas de práctica precargadas -->
+      <div class="quick-test-accounts">
+        <small>⚡ Cuentas de práctica de la Guía Final:</small>
+        <div class="quick-btn-row">
+          <button type="button" class="secondary" onclick="fillTestAccount('admin', 'admin123')">
+            🛡️ Admin (admin)
+          </button>
+          <button type="button" class="secondary" onclick="fillTestAccount('jugador', 'jugador123')">
+            👤 Jugador (jugador)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="script.js?v=5"></script>
+</body>
+</html>
